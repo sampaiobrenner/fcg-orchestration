@@ -139,7 +139,7 @@ npx newman run postman/fcg.postman_collection.json -e postman/fcg-local.postman_
 ```
 
 - [`e2e/e2e.sh`](e2e/e2e.sh): seguranca do gateway, cadastro, compra aprovada e compra rejeitada, com os e-mails conferidos no log da funcao. Requer `curl` e `jq`.
-- [`postman/`](postman): 86 requisicoes e 158 verificacoes, todas pelo gateway.
+- [`postman/`](postman): 83 requisicoes e 158 verificacoes, todas pelo gateway.
 - [`e2e/fcg.http`](e2e/fcg.http): roteiro manual.
 
 O workflow [`api-tests.yml`](.github/workflows/api-tests.yml) roda os dois primeiros todo dia as 06:00 (Brasilia), a cada mudanca relevante e sob demanda, com as imagens `latest` do GHCR.

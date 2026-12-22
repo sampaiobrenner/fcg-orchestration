@@ -1,6 +1,6 @@
 # Colecao Postman - testes de API
 
-`fcg.postman_collection.json` testa pelo API Gateway todos os endpoints das 3 APIs e os fluxos entre elas (86 requisicoes, 158 verificacoes).
+`fcg.postman_collection.json` testa pelo API Gateway todos os endpoints das 3 APIs e os fluxos entre elas (83 requisicoes, 158 verificacoes).
 
 | Pasta | O que cobre |
 |---|---|
