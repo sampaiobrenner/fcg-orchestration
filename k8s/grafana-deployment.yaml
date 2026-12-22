@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  labels:
+    app: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.4.0
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: /var/lib/grafana/dashboards/fcg.json
+          envFrom:
+            - secretRef:
+                name: grafana-secret
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+            - name: providers
+              mountPath: /etc/grafana/provisioning/dashboards
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+              ephemeral-storage: 1Gi
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-config
+            items: [{ key: datasources.yml, path: datasources.yml }]
+        - name: providers
+          configMap:
+            name: grafana-config
+            items: [{ key: dashboards.yml, path: dashboards.yml }]
+        - name: dashboards
+          configMap:
+            name: grafana-config
+            items: [{ key: fcg.json, path: fcg.json }]

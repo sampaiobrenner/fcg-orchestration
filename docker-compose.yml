@@ -2,6 +2,7 @@ name: fcg
 
 x-api-environment: &api-environment
   ASPNETCORE_ENVIRONMENT: Production
+  ASPNETCORE_HTTP_PORTS: "80" # mesma porta dos Services do Kubernetes
   Database__ApplyMigrationsOnStartup: "true"
   RabbitMq__Host: rabbitmq
   RabbitMq__VirtualHost: /
@@ -64,8 +65,6 @@ services:
       Jwt__ExpirationMinutes: "60"
       Seed__Administrator__Password: ${ADMIN_PASSWORD:-Admin@123}
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=fcg_users;Username=${POSTGRES_USER:-fcg};Password=${POSTGRES_PASSWORD:-fcg}
-    ports:
-      - "5101:8080"
     depends_on: *api-dependencies
 
   catalog-api:
@@ -76,9 +75,14 @@ services:
       <<: *api-environment
       Messaging__Queues__CatalogPaymentProcessed: catalog.payment-processed
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=fcg_catalog;Username=${POSTGRES_USER:-fcg};Password=${POSTGRES_PASSWORD:-fcg}
-    ports:
-      - "5102:8080"
-    depends_on: *api-dependencies
+      ConnectionStrings__Redis: redis:6379
+      ConnectionStrings__Mongo: mongodb://mongo:27017/fcg_catalog
+    depends_on:
+      <<: *api-dependencies
+      redis:
+        condition: service_started
+      mongo:
+        condition: service_started
 
   payments-api:
     build: ../fcg-payments-api
@@ -89,23 +93,104 @@ services:
       Payments__ApprovalLimit: "300"
       Messaging__Queues__PaymentsOrderPlaced: payments.order-placed
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=fcg_payments;Username=${POSTGRES_USER:-fcg};Password=${POSTGRES_PASSWORD:-fcg}
-    ports:
-      - "5103:8080"
     depends_on: *api-dependencies
 
-  notifications-api:
-    build: ../fcg-notifications-api
-    image: ghcr.io/sampaiobrenner/fcg-notifications-api:latest
-    container_name: fcg-notifications-api
+  notifications-function:
+    build: ../fcg-notifications-function
+    image: ghcr.io/sampaiobrenner/fcg-notifications-function:latest
+    container_name: fcg-notifications-function
     environment:
-      <<: *api-environment
+      RabbitMqConnection: amqp://${RABBITMQ_USER:-fcg}:${RABBITMQ_PASSWORD:-fcg}@rabbitmq:5672
+      ConnectionStrings__Mongo: mongodb://mongo:27017/fcg_notifications
       Messaging__Queues__NotificationsUserCreated: notifications.user-created
       Messaging__Queues__NotificationsPaymentProcessed: notifications.payment-processed
-      ConnectionStrings__Default: Host=postgres;Port=5432;Database=fcg_notifications;Username=${POSTGRES_USER:-fcg};Password=${POSTGRES_PASSWORD:-fcg}
+    depends_on:
+      mongo:
+        condition: service_started
+      rabbitmq-topology:
+        condition: service_completed_successfully
+
+  rabbitmq-topology:
+    image: curlimages/curl:8.17.0
+    container_name: fcg-rabbitmq-topology
+    command: ["sh", "/scripts/rabbitmq-topology.sh"]
+    environment:
+      RABBITMQ_USER: ${RABBITMQ_USER:-fcg}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-fcg}
+    volumes:
+      - ./k8s/config/rabbitmq-topology.sh:/scripts/rabbitmq-topology.sh:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  kong:
+    image: kong:3.9
+    container_name: fcg-kong
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_NGINX_WORKER_PROCESSES: "1"
     ports:
-      - "5104:8080"
-    depends_on: *api-dependencies
+      - "8000:8000"
+    volumes:
+      - ./k8s/config/kong.yml:/kong/kong.yml:ro
+
+  redis:
+    image: redis:8-alpine
+    container_name: fcg-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  mongo:
+    image: mongo:8
+    container_name: fcg-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: fcg-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./compose/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  loki:
+    image: grafana/loki:3.6.0
+    container_name: fcg-loki
+    restart: unless-stopped
+    tmpfs: ["/loki:mode=1777"]
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    container_name: fcg-alloy
+    restart: unless-stopped
+    volumes:
+      - ./compose/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: fcg-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: fcg
+      GF_SECURITY_ADMIN_PASSWORD: fcg
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/fcg.json
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./k8s/config/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./k8s/config/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./k8s/config/grafana-dashboard-fcg.json:/var/lib/grafana/dashboards/fcg.json:ro
 
 volumes:
   postgres-data:
   rabbitmq-data:
+  mongo-data:

@@ -1,14 +1,14 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: notifications-api
+  name: loki
   labels:
-    app: notifications-api
+    app: loki
 spec:
   type: ClusterIP
   selector:
-    app: notifications-api
+    app: loki
   ports:
     - name: http
-      port: 80
+      port: 3100
       targetPort: http

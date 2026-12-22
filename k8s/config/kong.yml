@@ -1,0 +1,57 @@
+# Configuracao declarativa do Kong (sem banco). Usada pelo docker compose e pelo Kubernetes.
+# As APIs continuam validando o token e os papeis; o gateway barra na entrada quem nao tem token valido.
+# /health e /metrics nao tem rota, entao nao sao acessiveis de fora.
+_format_version: "3.0"
+
+consumers:
+  - username: fcg-users-api
+    jwt_secrets:
+      - key: fcg-users-api # claim "iss" do token
+        algorithm: HS256
+        # Chave de desenvolvimento, igual a Jwt__Key das APIs. Se mudar JWT_KEY, mude aqui tambem.
+        secret: fcg-dev-only-signing-key-change-me-0123456789
+
+services:
+  - name: users-api
+    url: http://users-api:80
+    routes:
+      - name: auth-publico
+        paths: [/api/v1/auth/login, /api/v1/auth/register]
+        methods: [POST]
+        strip_path: false
+      - name: users
+        paths: [/api/v1/users]
+        strip_path: false
+        plugins: &jwt
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify: [exp]
+
+  - name: catalog-api
+    url: http://catalog-api:80
+    routes:
+      - name: games-publico # listagem, detalhe e avaliacoes
+        paths: [/api/v1/games]
+        methods: [GET]
+        strip_path: false
+      - name: graphql-publico
+        paths: [/graphql]
+        strip_path: false
+      - name: games
+        paths: [/api/v1/games]
+        methods: [POST, PUT, DELETE]
+        strip_path: false
+        plugins: *jwt
+      - name: catalog
+        paths: [/api/v1/promotions, /api/v1/orders, /api/v1/library]
+        strip_path: false
+        plugins: *jwt
+
+  - name: payments-api
+    url: http://payments-api:80
+    routes:
+      - name: payments
+        paths: [/api/v1/payments]
+        strip_path: false
+        plugins: *jwt
