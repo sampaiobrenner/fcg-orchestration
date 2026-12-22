@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notifications-function-config
+  labels:
+    app: notifications-function
+data:
+  Messaging__Queues__NotificationsUserCreated: "notifications.user-created"
+  Messaging__Queues__NotificationsPaymentProcessed: "notifications.payment-processed"

@@ -1,0 +1,69 @@
+# Aplicacao completa: kubectl apply -k k8s (o KEDA precisa estar instalado; ver scripts/deploy-k8s.sh).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+
+resources:
+  - alloy-deployment.yaml
+  - alloy-rbac.yaml
+  - catalog-api-configmap.yaml
+  - catalog-api-deployment.yaml
+  - catalog-api-secret.yaml
+  - catalog-api-service.yaml
+  - grafana-deployment.yaml
+  - grafana-secret.yaml
+  - grafana-service.yaml
+  - kong-deployment.yaml
+  - kong-service.yaml
+  - loki-deployment.yaml
+  - loki-service.yaml
+  - mongo-deployment.yaml
+  - mongo-pvc.yaml
+  - mongo-service.yaml
+  - notifications-function-configmap.yaml
+  - notifications-function-deployment.yaml
+  - notifications-function-scaledobject.yaml
+  - notifications-function-secret.yaml
+  - payments-api-configmap.yaml
+  - payments-api-deployment.yaml
+  - payments-api-secret.yaml
+  - payments-api-service.yaml
+  - postgres-configmap.yaml
+  - postgres-deployment.yaml
+  - postgres-pvc.yaml
+  - postgres-secret.yaml
+  - postgres-service.yaml
+  - prometheus-deployment.yaml
+  - prometheus-rbac.yaml
+  - prometheus-service.yaml
+  - rabbitmq-deployment.yaml
+  - rabbitmq-pvc.yaml
+  - rabbitmq-secret.yaml
+  - rabbitmq-service.yaml
+  - rabbitmq-topology-job.yaml
+  - redis-deployment.yaml
+  - redis-service.yaml
+  - users-api-configmap.yaml
+  - users-api-deployment.yaml
+  - users-api-secret.yaml
+  - users-api-service.yaml
+
+# Arquivos de config/ sao os mesmos usados pelo docker compose (exceto prometheus.yml e config.alloy).
+configMapGenerator:
+  - name: prometheus-config
+    files: [config/prometheus.yml]
+  - name: alloy-config
+    files: [config/config.alloy]
+  - name: grafana-config
+    files:
+      - datasources.yml=config/grafana-datasources.yml
+      - dashboards.yml=config/grafana-dashboards.yml
+      - fcg.json=config/grafana-dashboard-fcg.json
+  - name: rabbitmq-topology
+    files: [config/rabbitmq-topology.sh]
+    options:
+      disableNameSuffixHash: true # um Job nao pode ser alterado depois de criado
+
+secretGenerator:
+  - name: kong-config
+    files: [config/kong.yml]

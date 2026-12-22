@@ -2,19 +2,19 @@
   "info": {
     "_postman_id": "b9d465f7-48be-5fe4-b89c-4edf3405fd99",
     "name": "FCG Fase 2 - Testes de API",
-    "description": "Testa todos os endpoints dos 4 microsservicos da FIAP Cloud Games (Users, Catalog, Payments e Notifications), incluindo os fluxos de compra aprovada e rejeitada entre servicos. Rode a colecao inteira na ordem (Runner do Postman ou newman): cada pasta usa variaveis salvas pelas anteriores (tokens, ids). A NotificationsAPI so expoe health; os e-mails dela sao validados pelos logs no e2e/e2e.sh.",
+    "description": "Testa todos os endpoints dos microsservicos da FIAP Cloud Games (Users, Catalog e Payments) pelo API Gateway, incluindo os fluxos de compra aprovada e rejeitada entre servicos. Rode a colecao inteira na ordem (Runner do Postman ou newman): cada pasta usa variaveis salvas pelas anteriores (tokens, ids). A funcao de notificacoes nao tem endpoints; os e-mails dela sao validados pelos logs no e2e/e2e.sh.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "00 Health",
+      "name": "00 Gateway (Kong)",
       "item": [
         {
-          "name": "users live",
+          "name": "Rota publica sem token (200)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/health/live",
+            "url": "{{gatewayUrl}}/api/v1/games",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -27,18 +27,18 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
+                  "pm.test('passou pelo Kong', () => pm.expect(pm.response.headers.get('Via')).to.include('kong'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "users ready",
+          "name": "Rota protegida sem token (401)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/health/ready",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -50,22 +50,29 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('resposta do Kong', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "catalog live",
+          "name": "Rota protegida com token invalido (401)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/health/live",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token.invalido.xyz",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -74,19 +81,19 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('resposta do Kong', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "catalog ready",
+          "name": "Metricas nao expostas (404)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/health/ready",
+            "url": "{{gatewayUrl}}/metrics",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -98,19 +105,19 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('resposta do Kong', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "payments live",
+          "name": "Health nao exposto (404)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{paymentsUrl}}/health/live",
+            "url": "{{gatewayUrl}}/health/ready",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -122,80 +129,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "payments ready",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{paymentsUrl}}/health/ready",
-            "description": "",
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "notifications live",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{notificationsUrl}}/health/live",
-            "description": "",
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "notifications ready",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{notificationsUrl}}/health/ready",
-            "description": "",
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Healthy', () => pm.expect(pm.response.text()).to.include('Healthy'));"
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('resposta do Kong', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
@@ -216,7 +151,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/register",
+            "url": "{{gatewayUrl}}/api/v1/auth/register",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -272,7 +207,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/register",
+            "url": "{{gatewayUrl}}/api/v1/auth/register",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -310,7 +245,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/register",
+            "url": "{{gatewayUrl}}/api/v1/auth/register",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -348,7 +283,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/register",
+            "url": "{{gatewayUrl}}/api/v1/auth/register",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -386,7 +321,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/register",
+            "url": "{{gatewayUrl}}/api/v1/auth/register",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -423,7 +358,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/register",
+            "url": "{{gatewayUrl}}/api/v1/auth/register",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -461,7 +396,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/login",
+            "url": "{{gatewayUrl}}/api/v1/auth/login",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -513,7 +448,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/login",
+            "url": "{{gatewayUrl}}/api/v1/auth/login",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -551,7 +486,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/login",
+            "url": "{{gatewayUrl}}/api/v1/auth/login",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -591,7 +526,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/login",
+            "url": "{{gatewayUrl}}/api/v1/auth/login",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -629,7 +564,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/login",
+            "url": "{{gatewayUrl}}/api/v1/auth/login",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -662,7 +597,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users/me",
+            "url": "{{gatewayUrl}}/api/v1/users/me",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -693,7 +628,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users/me",
+            "url": "{{gatewayUrl}}/api/v1/users/me",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -716,7 +651,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users",
+            "url": "{{gatewayUrl}}/api/v1/users",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -746,7 +681,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users",
+            "url": "{{gatewayUrl}}/api/v1/users",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -777,7 +712,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users/{{userId}}",
+            "url": "{{gatewayUrl}}/api/v1/users/{{userId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -808,7 +743,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users/00000000-0000-7000-8000-000000000000",
+            "url": "{{gatewayUrl}}/api/v1/users/00000000-0000-7000-8000-000000000000",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -844,7 +779,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/users/{{userId}}",
+            "url": "{{gatewayUrl}}/api/v1/users/{{userId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -889,7 +824,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/users/{{userId}}",
+            "url": "{{gatewayUrl}}/api/v1/users/{{userId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -934,7 +869,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/users/{{tempUserId}}/role",
+            "url": "{{gatewayUrl}}/api/v1/users/{{tempUserId}}/role",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -979,7 +914,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/users/{{tempUserId}}/role",
+            "url": "{{gatewayUrl}}/api/v1/users/{{tempUserId}}/role",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1024,7 +959,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/users/{{tempUserId}}/role",
+            "url": "{{gatewayUrl}}/api/v1/users/{{tempUserId}}/role",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1063,7 +998,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users/{{tempUserId}}",
+            "url": "{{gatewayUrl}}/api/v1/users/{{tempUserId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1098,7 +1033,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{usersUrl}}/api/v1/auth/login",
+            "url": "{{gatewayUrl}}/api/v1/auth/login",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1131,7 +1066,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{usersUrl}}/api/v1/users/00000000-0000-7000-8000-000000000000",
+            "url": "{{gatewayUrl}}/api/v1/users/00000000-0000-7000-8000-000000000000",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1167,7 +1102,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games?pageSize=50",
+            "url": "{{gatewayUrl}}/api/v1/games?pageSize=50",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1194,7 +1129,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games?genre=RPG",
+            "url": "{{gatewayUrl}}/api/v1/games?genre=RPG",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1218,7 +1153,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games?minPrice=30&maxPrice=60",
+            "url": "{{gatewayUrl}}/api/v1/games?minPrice=30&maxPrice=60",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1247,7 +1182,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games",
+            "url": "{{gatewayUrl}}/api/v1/games",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1284,7 +1219,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games",
+            "url": "{{gatewayUrl}}/api/v1/games",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1328,7 +1263,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games",
+            "url": "{{gatewayUrl}}/api/v1/games",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1378,7 +1313,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games",
+            "url": "{{gatewayUrl}}/api/v1/games",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1423,7 +1358,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games",
+            "url": "{{gatewayUrl}}/api/v1/games",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1463,7 +1398,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games/{{gameId}}",
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1487,7 +1422,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games/00000000-0000-7000-8000-000000000000",
+            "url": "{{gatewayUrl}}/api/v1/games/00000000-0000-7000-8000-000000000000",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1516,7 +1451,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games/{{gameId}}",
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1562,7 +1497,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games/00000000-0000-7000-8000-000000000000",
+            "url": "{{gatewayUrl}}/api/v1/games/00000000-0000-7000-8000-000000000000",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1607,7 +1542,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/graphql",
+            "url": "{{gatewayUrl}}/graphql",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1653,7 +1588,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/promotions",
+            "url": "{{gatewayUrl}}/api/v1/promotions",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1707,7 +1642,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games?title=Jogo%20Postman%20{{run}}",
+            "url": "{{gatewayUrl}}/api/v1/games?title=Jogo%20Postman%20{{run}}",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1735,7 +1670,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/promotions",
+            "url": "{{gatewayUrl}}/api/v1/promotions",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1766,7 +1701,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/promotions",
+            "url": "{{gatewayUrl}}/api/v1/promotions",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1801,7 +1736,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/promotions",
+            "url": "{{gatewayUrl}}/api/v1/promotions",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1846,7 +1781,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/promotions",
+            "url": "{{gatewayUrl}}/api/v1/promotions",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1891,7 +1826,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/promotions",
+            "url": "{{gatewayUrl}}/api/v1/promotions",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -1941,7 +1876,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/orders",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -1978,7 +1913,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/orders",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2023,7 +1958,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/orders",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2073,7 +2008,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/orders",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "409 porque ja existe pedido pendente ou o jogo ja esta na biblioteca.",
             "auth": {
               "type": "bearer",
@@ -2113,7 +2048,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/orders/{{orderId}}",
+            "url": "{{gatewayUrl}}/api/v1/orders/{{orderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2162,7 +2097,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/orders/{{orderId}}",
+            "url": "{{gatewayUrl}}/api/v1/orders/{{orderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2193,7 +2128,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/orders/{{orderId}}",
+            "url": "{{gatewayUrl}}/api/v1/orders/{{orderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2223,7 +2158,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/orders",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2254,7 +2189,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/library",
+            "url": "{{gatewayUrl}}/api/v1/library",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2288,7 +2223,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/library",
+            "url": "{{gatewayUrl}}/api/v1/library",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -2316,7 +2251,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/orders",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2356,7 +2291,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{paymentsUrl}}/api/v1/payments/{{orderId}}",
+            "url": "{{gatewayUrl}}/api/v1/payments/{{orderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2391,7 +2326,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{paymentsUrl}}/api/v1/payments/{{orderId}}",
+            "url": "{{gatewayUrl}}/api/v1/payments/{{orderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2422,7 +2357,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{paymentsUrl}}/api/v1/payments/{{orderId}}",
+            "url": "{{gatewayUrl}}/api/v1/payments/{{orderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2452,7 +2387,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{paymentsUrl}}/api/v1/payments/00000000-0000-7000-8000-000000000000",
+            "url": "{{gatewayUrl}}/api/v1/payments/00000000-0000-7000-8000-000000000000",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2483,7 +2418,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{paymentsUrl}}/api/v1/payments/{{orderId}}",
+            "url": "{{gatewayUrl}}/api/v1/payments/{{orderId}}",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -2504,6 +2439,249 @@
       ]
     },
     {
+      "name": "04b Avaliacoes (MongoDB)",
+      "item": [
+        {
+          "name": "Avaliar - sem token (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}/reviews",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Excelente\",\n  \"tags\": [\n    \"cooperativo\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avaliar - sem ter o jogo (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}/reviews",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Excelente\",\n  \"tags\": [\n    \"cooperativo\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avaliar - nota invalida (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}/reviews",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 6,\n  \"comment\": \"Excelente\",\n  \"tags\": [\n    \"cooperativo\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avaliar jogo comprado (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}/reviews",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Excelente\",\n  \"tags\": [\n    \"cooperativo\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avaliar de novo substitui a anterior (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}/reviews",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 3,\n  \"comment\": \"Excelente\",\n  \"tags\": [\n    \"cooperativo\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar avaliacoes (publico)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}/reviews",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('uma avaliacao, com a ultima nota', () => { pm.expect(body.total).to.eql(1); pm.expect(body.averageRating).to.eql(3); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "05 Compra rejeitada (acima de R$ 300)",
       "item": [
         {
@@ -2516,7 +2694,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/games",
+            "url": "{{gatewayUrl}}/api/v1/games",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2561,7 +2739,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{catalogUrl}}/api/v1/orders",
+            "url": "{{gatewayUrl}}/api/v1/orders",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2601,7 +2779,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/orders/{{rejectedOrderId}}",
+            "url": "{{gatewayUrl}}/api/v1/orders/{{rejectedOrderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2650,7 +2828,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{paymentsUrl}}/api/v1/payments/{{rejectedOrderId}}",
+            "url": "{{gatewayUrl}}/api/v1/payments/{{rejectedOrderId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2684,7 +2862,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/library",
+            "url": "{{gatewayUrl}}/api/v1/library",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2720,7 +2898,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/promotions/{{promotionId}}",
+            "url": "{{gatewayUrl}}/api/v1/promotions/{{promotionId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2750,7 +2928,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/promotions/00000000-0000-7000-8000-000000000000",
+            "url": "{{gatewayUrl}}/api/v1/promotions/00000000-0000-7000-8000-000000000000",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2781,7 +2959,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games/{{expensiveGameId}}",
+            "url": "{{gatewayUrl}}/api/v1/games/{{expensiveGameId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2811,7 +2989,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games?title=Premium%20Postman%20{{run}}",
+            "url": "{{gatewayUrl}}/api/v1/games?title=Premium%20Postman%20{{run}}",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -2835,7 +3013,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games/{{gameId}}",
+            "url": "{{gatewayUrl}}/api/v1/games/{{gameId}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -2865,7 +3043,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{catalogUrl}}/api/v1/games/00000000-0000-7000-8000-000000000000",
+            "url": "{{gatewayUrl}}/api/v1/games/00000000-0000-7000-8000-000000000000",
             "description": "",
             "auth": {
               "type": "bearer",

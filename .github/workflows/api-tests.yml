@@ -1,16 +1,16 @@
 name: Testes de API
 
 # Sobe a aplicacao completa com as imagens publicadas no GHCR e roda a colecao Postman (newman)
-# e o teste ponta a ponta (e2e/e2e.sh), que confere os e-mails nos logs da NotificationsAPI.
+# e o teste ponta a ponta (e2e/e2e.sh), que confere os e-mails nos logs da funcao de notificacoes.
 on:
   schedule:
     - cron: "0 9 * * *" # todo dia as 06:00 de Brasilia
   push:
     branches: [main]
-    paths: ["postman/**", "e2e/**", "docker-compose.yml", "postgres/**", ".github/workflows/api-tests.yml"]
+    paths: ["postman/**", "e2e/**", "docker-compose.yml", "postgres/**", "compose/**", "k8s/config/**", "scripts/wait-ready.sh", ".github/workflows/api-tests.yml"]
   pull_request:
     branches: [main]
-    paths: ["postman/**", "e2e/**", "docker-compose.yml", "postgres/**", ".github/workflows/api-tests.yml"]
+    paths: ["postman/**", "e2e/**", "docker-compose.yml", "postgres/**", "compose/**", "k8s/config/**", "scripts/wait-ready.sh", ".github/workflows/api-tests.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -31,18 +31,10 @@ jobs:
       - name: Subir a aplicacao (imagens latest do GHCR)
         run: |
           docker compose pull --quiet
-          docker compose up -d --no-build --wait
+          docker compose up -d --no-build
 
       - name: Aguardar os servicos ficarem prontos
-        run: |
-          for port in 5101 5102 5103 5104; do
-            for _ in $(seq 1 60); do
-              curl -sf "http://localhost:$port/health/ready" >/dev/null && break
-              sleep 2
-            done
-            curl -sf "http://localhost:$port/health/ready" >/dev/null || { echo "::error::servico na porta $port nao ficou pronto"; exit 1; }
-            echo "porta $port pronta"
-          done
+        run: ./scripts/wait-ready.sh
 
       - name: Colecao Postman (newman)
         run: |

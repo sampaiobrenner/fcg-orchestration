@@ -1,0 +1,35 @@
+# Sem "replicas": quem controla a quantidade de Pods (de 0 a 3) e o KEDA, em keda/scaledobject.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications-function
+  labels:
+    app: notifications-function
+spec:
+  selector:
+    matchLabels:
+      app: notifications-function
+  template:
+    metadata:
+      labels:
+        app: notifications-function
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: notifications-function
+          image: ghcr.io/sampaiobrenner/fcg-notifications-function:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: notifications-function-config
+            - secretRef:
+                name: notifications-function-secret
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+              ephemeral-storage: 512Mi

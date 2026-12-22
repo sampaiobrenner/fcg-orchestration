@@ -1,0 +1,29 @@
+# Requer o KEDA instalado no cluster. Fila vazia por 60s = 0 Pods; mensagem na fila = sobe um Pod.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: notifications-function
+  labels:
+    app: notifications-function
+spec:
+  scaleTargetRef:
+    name: notifications-function
+  minReplicaCount: 0
+  maxReplicaCount: 3
+  pollingInterval: 5
+  cooldownPeriod: 60
+  triggers:
+    - type: rabbitmq
+      metadata:
+        protocol: amqp
+        hostFromEnv: RabbitMqConnection
+        queueName: notifications.user-created
+        mode: QueueLength
+        value: "10"
+    - type: rabbitmq
+      metadata:
+        protocol: amqp
+        hostFromEnv: RabbitMqConnection
+        queueName: notifications.payment-processed
+        mode: QueueLength
+        value: "10"
